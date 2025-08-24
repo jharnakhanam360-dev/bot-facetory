@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BotForge - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <h1 class="text-xl font-semibold">🏭 BotForge Dashboard</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="userInfo" class="text-sm text-gray-700"></span>
+                    <button onclick="logout()" class="text-sm text-red-600 hover:text-red-800">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <div class="px-4 py-6 sm:px-0">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-900">My Bots</h2>
+                <button onclick="showCreateBotModal()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                    Create New Bot
+                </button>
+            </div>
+            
+            <div id="botsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Bots will be loaded here -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- Create Bot Modal -->
+    <div id="createBotModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div class="mt-3">
+                <h3 class="text-lg font-medium text-gray-900 mb-4">Create New Bot</h3>
+                <form id="createBotForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Bot Token</label>
+                        <input type="text" id="botToken" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Bot Name</label>
+                        <input type="text" id="botName" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                    </div>
+                    <div class="flex space-x-3">
+                        <button type="submit" class="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">
+                            Create
+                        </button>
+                        <button type="button" onclick="hideCreateBotModal()" class="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Load user data and bots on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUserProfile();
+            loadBots();
+        });
+        
+        async function loadUserProfile() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/user/profile', {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+                if (response.ok) {
+                    const user = await response.json();
+                    document.getElementById('userInfo').textContent = `Welcome, ${user.first_name || user.username}`;
+                } else {
+                    localStorage.removeItem('token');
+                    window.location.href = '/login';
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+        
+        async function loadBots() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('/api/user/bots', {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    displayBots(data.bots);
+                }
+            } catch (error) {
+                console.error('Error loading bots:', error);
+            }
+        }
+        
+        function displayBots(bots) {
+            const container = document.getElementById('botsList');
+            container.innerHTML = bots.map(bot => `
+                <div class="bg-white overflow-hidden shadow rounded-lg">
+                    <div class="px-4 py-5 sm:p-6">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg font-medium text-gray-900">${bot.bot_name}</h3>
+                            <span class="px-2 py-1 text-xs font-semibold rounded-full ${bot.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${bot.is_active ? 'Active' : 'Inactive'}
+                            </span>
+                        </div>
+                        <p class="mt-1 text-sm text-gray-500">@${bot.bot_username || 'Unknown'}</p>
+                        <div class="mt-4 flex space-x-2">
+                            <button onclick="viewBot(${bot.id})" class="text-sm bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700">
+                                View
+                            </button>
+                            <button onclick="toggleBot(${bot.id}, ${bot.is_active})" class="text-sm ${bot.is_active ? 'bg-red-600' : 'bg-green-600'} text-white px-3 py-1 rounded hover:opacity-80">
+                                ${bot.is_active ? 'Stop' : 'Start'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function showCreateBotModal() {
+            document.getElementById('createBotModal').classList.remove('hidden');
+        }
+        
+        function hideCreateBotModal() {
+            document.getElementById('createBotModal').classList.add('hidden');
+        }
+        
+        document.getElementById('createBotForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/bots', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    bot_token: document.getElementById('botToken').value,
+                    bot_name: document.getElementById('botName').value
+                })
+            });
+            
+            if (response.ok) {
+                hideCreateBotModal();
+                loadBots();
+                document.getElementById('createBotForm').reset();
+            } else {
+                alert('Failed to create bot');
+            }
+        });
+        
+        function logout() {
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>
+            
